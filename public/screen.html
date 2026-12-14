@@ -445,7 +445,7 @@
     if (state === 'lobby') musicSet('lobby', MUSIC_VOL.lobby, 1.2);
     else if (state === 'fight' && view === 'fight') {
       const k = enraged && MUSIC.rage ? 'rage' : 'fight';
-      musicSet(k, rh ? 0.07 : MUSIC_VOL[k], k === 'rage' ? 0.8 : 0.05); // 박자 구간엔 북소리가 들리게 줄인다
+      musicSet(k, MUSIC_VOL[k], k === 'rage' ? 0.8 : 0.05); // 박자 구간에도 전투 곡을 끊지 않고 그대로 (북소리는 위에 얹힌다)
     } else if (state === 'result' && resultMusic) musicSet('lobby', 0.3, 2);
     else musicSet('', 0);
   }
