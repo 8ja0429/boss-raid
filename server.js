@@ -378,6 +378,16 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  // 배경 음악 (진행 화면에서만 재생)
+  if (req.method === 'GET' && /^\/bgm\/[a-z0-9_]+\.mp3$/.test(p)) {
+    fs.readFile(path.join(ROOT, 'public', 'bgm', path.basename(p)), (err, data) => {
+      if (err) { res.writeHead(404); return res.end(); }
+      res.writeHead(200, { 'Content-Type': 'audio/mpeg', 'Cache-Control': 'public, max-age=3600' });
+      res.end(data);
+    });
+    return;
+  }
+
   if (req.method === 'GET' && /^\/img\/[a-z0-9_]+\.(webp|png|jpg)$/.test(p)) {
     const type = p.endsWith('.webp') ? 'image/webp' : p.endsWith('.png') ? 'image/png' : 'image/jpeg';
     const name = path.basename(p);

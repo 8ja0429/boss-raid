@@ -399,9 +399,55 @@
         noiseBuf = ac.createBuffer(1, ac.sampleRate * 0.3, ac.sampleRate);
         const d = noiseBuf.getChannelData(0);
         for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+        musicLoad();
       }
       if (ac.state === 'suspended') ac.resume();
     } catch (e) {}
+  }
+  addEventListener('pointerdown', audioInit); // 화면 아무 곳이나 눌러도 소리가 켜진다
+
+  // ---------- 배경 음악 (public/bgm/*.mp3, 파일이 없으면 합성 베이스로 대신) ----------
+  // lobby: 대기실·시상식 뒤 / fight: 전투 / rage: 보스 체력 절반 이하
+  const MUSIC = { lobby: null, fight: null, rage: null };
+  const MUSIC_VOL = { lobby: 0.5, fight: 0.55, rage: 0.6 };
+  let musicBus = null, curTrack = '', curNode = null, curGain = null, curVol = -1, resultMusic = false;
+  function musicLoad() {
+    musicBus = ac.createGain(); musicBus.connect(master);
+    Object.keys(MUSIC).forEach((k) => {
+      fetch('/bgm/' + k + '.mp3').then((r) => (r.ok ? r.arrayBuffer() : Promise.reject()))
+        .then((b) => new Promise((ok, no) => ac.decodeAudioData(b, ok, no)))
+        .then((buf) => { MUSIC[k] = buf; }).catch(() => {});
+    });
+  }
+  function musicSet(name, vol, fadeIn) {
+    if (!ac || !musicBus) return;
+    const t = ac.currentTime;
+    if (name && !MUSIC[name]) name = ''; // 아직 못 불러왔으면 조용히
+    if (name === curTrack) {
+      if (curGain && vol !== curVol) { curVol = vol; curGain.gain.cancelScheduledValues(t); curGain.gain.setTargetAtTime(vol, t, 0.25); }
+      return;
+    }
+    if (curNode) { // 이전 곡은 부드럽게 줄이고 멈춘다
+      const g = curGain, n = curNode;
+      g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + 0.9);
+      try { n.stop(t + 1); } catch (e) {}
+    }
+    curNode = curGain = null; curTrack = name; curVol = vol;
+    if (!name) return;
+    const s = ac.createBufferSource(), g = ac.createGain();
+    s.buffer = MUSIC[name]; s.loop = true;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + (fadeIn || 0.05));
+    s.connect(g); g.connect(musicBus); s.start(t);
+    curNode = s; curGain = g;
+  }
+  function musicSync(rh) {
+    if (!ac) return;
+    if (state === 'lobby') musicSet('lobby', MUSIC_VOL.lobby, 1.2);
+    else if (state === 'fight' && view === 'fight') {
+      const k = enraged && MUSIC.rage ? 'rage' : 'fight';
+      musicSet(k, rh ? 0.07 : MUSIC_VOL[k], k === 'rage' ? 0.8 : 0.05); // 박자 구간엔 북소리가 들리게 줄인다
+    } else if (state === 'result' && resultMusic) musicSet('lobby', 0.3, 2);
+    else musicSet('', 0);
   }
   function tone(f, dur, type, vol, delay, f2) {
     if (!ac) return;
@@ -444,6 +490,7 @@
   const BASS = [110, 110, 220, 110, 131, 131, 262, 131, 147, 147, 294, 147, 165, 165, 196, 220];
   function bgmTick() {
     if (!ac || state !== 'fight') return;
+    if (MUSIC.fight) return; // 음악 파일이 있으면 합성 베이스는 쉰다
     if (seg && seg.bi > 0 && performance.now() < segEnd) return; // 박자 구간에는 배경 베이스를 멈추고 북소리만
     const fever = performance.now() < feverEnd;
     const f = BASS[bgmStep % 16] * (enraged ? 1.1225 : 1);
@@ -615,6 +662,7 @@
     bossEl.classList.toggle('attack', atk);
     if (atk && !atkSounded) { atkSounded = true; sfx.atk(); shake(500, 1.6); say('건방진 것들, 손 떼라!', 1800); }
     const rh = fight && !!seg && seg.bi > 0 && now < segEnd;
+    musicSync(rh);
     document.body.classList.toggle('rhy', rh && !atk && !warn);
     document.body.classList.toggle('segslow', rh && seg.k === 'slow');
     const bn = atk ? 'atk' : warn ? 'warn' : rh ? 'seg-' + seg.k : fever ? (seg && seg.k === 'frenzy' ? 'frenzy' : 'fever') : '';
@@ -811,7 +859,7 @@
   function drumStop() { clearInterval(drumTimer); drumTimer = null; }
   function cerClear() {
     clearTimeout(cer.timer); clearInterval(confTimer); drumStop();
-    cer.running = false; cer.steps = [];
+    cer.running = false; cer.steps = []; resultMusic = false;
     R.className = '';
   }
   function cerNext() {
@@ -863,7 +911,7 @@
         confTimer = setInterval(() => { if (state !== 'result' || ++n > 14) return clearInterval(confTimer); confetti(90); }, 850);
       }]);
     }
-    st.push([1800, () => R.classList.add('side')]);
+    st.push([1800, () => { R.classList.add('side'); resultMusic = true; }]); // 시상이 끝나면 잔잔하게 대기실 음악
     cer.steps = st; cer.i = 0; cer.running = true;
     cerNext();
   }
