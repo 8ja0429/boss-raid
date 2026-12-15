@@ -51,6 +51,7 @@ let lastCsv = ''; // 마지막 판 결과 (진행 화면에서 내려받기용)
 const TICK_MS = 200;
 const MAX_TAPS_PER_SEC = 22; // 사람 손으로 가능한 한계 근처. 그 이상은 버림
 const STUN_MS = 3000;
+const STUN_LOSS = 0.1; // 터치 금지 때 건드리면 깎이는 점수 비율
 const MAX_PLAYERS = 500;
 
 // ---------- 상태 ----------
@@ -178,6 +179,16 @@ function resetToLobby() {
   broadcast();
 }
 
+// 터치 금지 때 건드림: 3초 기절 + 점수 10% 감점 (보스 체력은 되돌리지 않는다). 깎인 점수를 돌려준다
+function stunPlayer(p, now) {
+  if (p.stunUntil - now > 500) return 0; // 이미 기절 중이면 두 번 깎지 않는다
+  p.stunUntil = now + STUN_MS;
+  p.stuns++;
+  const lost = Math.ceil(p.score * STUN_LOSS);
+  p.score -= lost;
+  return lost;
+}
+
 // dmg: 이미 배율까지 계산된 데미지
 function applyDamage(p, dmg, now) {
   if (G.state !== 'fight' || dmg <= 0) return;
@@ -202,7 +213,7 @@ function tick() {
       if (!p.bot || G.state !== 'fight') continue;
       if (now < p.stunUntil) continue;
       if (inAtk && Math.random() < 0.04) {
-        p.stunUntil = now + STUN_MS;
+        stunPlayer(p, now);
         continue;
       }
       if (inAtk) continue;
@@ -506,11 +517,9 @@ const server = http.createServer((req, res) => {
   if (req.method === 'POST' && p === '/stun') {
     return readBody(req, (b) => {
       const pl = players.get(String(b.id || ''));
-      if (pl && G.state === 'fight') {
-        pl.stunUntil = Date.now() + STUN_MS;
-        pl.stuns++;
-      }
-      json(res, 200, {});
+      if (!pl || G.state !== 'fight') return json(res, 200, {});
+      const lost = stunPlayer(pl, Date.now());
+      json(res, 200, { lost, score: pl.score });
     });
   }
 

@@ -66,6 +66,7 @@
     background: rgba(10, 4, 24, .82); font-size: 34px; font-weight: 900; pointer-events: none; z-index: 5; }
   #stun b { font-size: 70px; animation: spin 1s linear infinite; display: block; line-height: 1; }
   #stun b .ic { height: 1.3em; vertical-align: middle; }
+  #lost { font-size: 46px; line-height: 1.2; color: #ff5252; }
   #stun small { font-size: 16px; color: #c9b8ff; margin-top: 8px; }
   @keyframes spin { to { transform: rotate(360deg); } }
   .float { position: absolute; font-size: 30px; font-weight: 900; color: #fff; pointer-events: none;
@@ -148,7 +149,7 @@
     <div id="combo"></div>
     <div id="msg"></div>
     <div id="count"></div>
-    <div id="stun"><b><img class="ic" src="/img/ic_stun.webp" alt=""></b>기절!<small>보스가 빨갈 땐 손을 떼세요</small></div>
+    <div id="stun"><b><img class="ic" src="/img/ic_stun.webp" alt=""></b>기절!<span id="lost"></span><small>보스가 빨갈 땐 손을 떼세요</small></div>
   </div>
   <div class="bottom">
     <div class="stat"><span>내 데미지</span><b id="myScore">0</b></div>
@@ -197,6 +198,7 @@
   let me = null;          // {pid, name}
   let state = 'lobby';
   let serverScore = 0, pending = 0, myRank = 0;
+  let stunCnt = 0;                  // 기절 횟수 (감점 전에 보낸 터치의 옛 점수를 무시하는 데 쓴다)
   let pts = 0, inPts = 0;            // 아직 서버가 반영하지 않은 내 점수(화면 표시용)
   // 박자 구간 상태: seg = {k: 종류, bi: 박자 간격, P/G: 점수}, beatO = 첫 박자의 내 시계 기준 시각
   let seg = null, sgIdx = -1, beatO = 0, segEnd = 0, hitSet = new Set(), combo = 0, pP = 0, pG = 0, lastBeat = -1;
@@ -333,7 +335,7 @@
     $('count').style.display = state === 'countdown' ? 'flex' : 'none';
 
     if (state === 'lobby') {
-      setMsg(esc(me.name) + ' 님, 입장 완료!<small>' + (info.story ? esc(info.bossName) + '이 오늘 강의 자료를 훔쳐 갔어요!<br>' : '') + '곧 시작합니다. 앞 화면을 봐 주세요<br>' + (info.rhythm ? '고리가 뜨면 <b style="color:#7df9ff">박자에 맞춰</b> 터치! 막 치면 0점<br>' : '') + '보스가 <b style="color:#ff6b6b">빨갛게</b> 변하면 손을 떼야 해요</small>');
+      setMsg(esc(me.name) + ' 님, 입장 완료!<small>' + (info.story ? esc(info.bossName) + '이 오늘 강의 자료를 훔쳐 갔어요!<br>' : '') + '곧 시작합니다. 앞 화면을 봐 주세요<br>' + (info.rhythm ? '고리가 뜨면 <b style="color:#7df9ff">박자에 맞춰</b> 터치! 막 치면 0점<br>' : '') + '보스가 <b style="color:#ff6b6b">빨갛게</b> 변하면 손 떼기!<br>건드리면 3초 기절 + 점수 10% 감점</small>');
       $('timer').textContent = '';
     } else if (state === 'countdown') {
       const left = countEnd - now;
@@ -419,7 +421,13 @@
     if (now < stunUntil) return;
     if (atkEnd > now && now >= atkStart + 150) { // 반격 중에 건드림 → 기절
       stunUntil = now + 3000;
-      post('/stun', { id }).catch(() => {});
+      stunCnt++;
+      $('lost').textContent = '';
+      post('/stun', { id }).then(({ j }) => {
+        if (typeof j.score === 'number') serverScore = j.score;
+        if (j.lost) $('lost').textContent = '-' + j.lost.toLocaleString() + '점!';
+        ui();
+      }).catch(() => {});
       if (navigator.vibrate) navigator.vibrate([120, 60, 120]);
       ui();
       return;
@@ -468,12 +476,12 @@
   setInterval(() => {
     if (state !== 'fight') { pending = 0; pP = 0; pG = 0; pts = 0; return; }
     if (!me || (pending <= 0 && pP <= 0 && pG <= 0)) return;
-    const b = { n: pending, p: pP, g: pG, v: pts };
+    const b = { n: pending, p: pP, g: pG, v: pts }, sc = stunCnt;
     pending = 0; pP = 0; pG = 0; pts = 0; inPts += b.v;
     post('/tap', { id, n: b.n, p: b.p, g: b.g }).then(({ status, j }) => {
       inPts -= b.v;
       if (status === 404) { join(true); return; }
-      if (typeof j.score === 'number') serverScore = j.score;
+      if (typeof j.score === 'number' && sc === stunCnt) serverScore = j.score;
       if (j.rank) myRank = j.rank;
     }).catch(() => { inPts -= b.v; });
   }, 250);
