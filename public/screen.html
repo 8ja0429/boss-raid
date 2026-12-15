@@ -102,6 +102,9 @@
     text-shadow: 0 .6rem 0 #000, 0 0 3rem rgba(0,0,0,.8); opacity: 0; transition: opacity .2s; pointer-events: none; }
   body.fever #banner, body.warn #banner, body.atk #banner, body.rhy #banner { opacity: 1; }
   body.rhy #banner { color: #7df9ff; }
+  @font-face { font-family: Hand; src: url(/font/hand.woff2) format('woff2'); } /* 나눔손글씨 펜 (이 문구에 쓰는 글자만) */
+  #banner .hand { display: inline-block; font-family: Hand, Pretendard, sans-serif; font-weight: 400; font-size: 11.5rem; line-height: 1; white-space: nowrap; transform: rotate(-3deg); -webkit-text-stroke: .28rem currentColor; }
+  #banner .hand i { font-style: normal; letter-spacing: -.42em; }
   body.rhy.segslow #banner { color: #ff9de1; font-size: 5.6rem; animation: wobble 1.2s ease-in-out infinite; }
   @keyframes wobble { 0%, 100% { transform: rotate(-1.5deg); } 50% { transform: rotate(1.5deg); } }
   /* 박자 구간: 박자마다 크게 뜨는 글자와 고리 */
@@ -316,7 +319,8 @@
   let lastHp = 0, dying = 0, lastRound = -1;
   // 박자 구간 상태 (폰과 같은 방식: 구간이 바뀔 때 한 번만 박자 기준 시각을 잡는다)
   let seg = null, sgIdx = -1, beatO = 0, segEnd = 0, lastBeat = -1;
-  const SEG_BANNER = { r4: '♪ 박자에 맞춰! 원 · 투 · 쓰리 · 포', slow: '손가락을 빨리 움직이고 싶지?? ㅋㅋㅋㅋㅋ', r3: '♪ 쿵 · 짝 · 짝! 삼박자' };
+  if (document.fonts) document.fonts.load('40px Hand', '빨리').catch(() => {}); // 처음 나올 때 깜빡이지 않게 미리 받는다
+  const SEG_BANNER = { r4: '♪ 박자에 맞춰! 원 · 투 · 쓰리 · 포', slow: '<span class="hand">빨리 터치하고 싶지? <i>ㅋㅋㅋㅋㅋ</i></span>', r3: '♪ 쿵 · 짝 · 짝! 삼박자' };
   const SEG_SAY = { r4: '박자도 못 맞추는 것들이!', slow: '크크… 답답하지? 천~천히 해라', r3: '이, 이 박자는 또 뭐냐!', frenzy: '오지 마! 오지 마아—!' };
   const BEAT_WORDS = { r4: ['원', '투', '쓰리', '포'], slow: ['하나', '두울', '세엣', '네엣'], r3: ['쿵', '짝', '짝'] };
 

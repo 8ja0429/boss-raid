@@ -93,6 +93,9 @@
   #judge { position: absolute; left: 0; right: 0; top: 24%; text-align: center; font-size: 36px; font-weight: 900; pointer-events: none; z-index: 6; opacity: 0; text-shadow: 0 3px 0 #000; }
   #judge.perfect { color: #7df9ff; } #judge.good { color: #a3ff5c; } #judge.miss { color: #a99fc4; }
   #combo { position: absolute; left: 0; right: 0; bottom: 5%; text-align: center; font-size: 22px; font-weight: 900; color: #ffe45c; text-shadow: 0 2px 0 #000; pointer-events: none; z-index: 6; }
+  @font-face { font-family: Hand; src: url(/font/hand.woff2) format('woff2'); } /* 나눔손글씨 펜 (이 문구에 쓰는 글자만) */
+  #msg .hand { display: inline-block; font-family: Hand, Pretendard, sans-serif; font-weight: 400; font-size: 52px; line-height: .9; white-space: nowrap; transform: rotate(-3deg); -webkit-text-stroke: 1.2px currentColor; }
+  #msg .hand i { font-style: normal; letter-spacing: -.42em; }
   body.segslow #msg { color: #ff9de1; }
 
   /* ---- 발표 대기 ---- */
@@ -355,7 +358,8 @@
     $('myRank').textContent = myRank ? myRank + '위' : '-';
   }
   setInterval(ui, 100);
-  const SEG_MSG = { r4: '♪ 원 · 투 · 쓰리 · 포! 박자에 맞춰', slow: '손가락을 빨리 움직이고 싶지??<br>ㅋㅋㅋㅋㅋ', r3: '♪ 쿵 · 짝 · 짝! 삼박자' };
+  if (document.fonts) document.fonts.load('40px Hand', '빨리').catch(() => {}); // 처음 나올 때 깜빡이지 않게 미리 받는다
+  const SEG_MSG = { r4: '♪ 원 · 투 · 쓰리 · 포! 박자에 맞춰', slow: '<span class="hand">빨리 터치하고 싶지?<br><i>ㅋㅋㅋㅋㅋ</i></span>', r3: '♪ 쿵 · 짝 · 짝! 삼박자' };
   const BEAT_WORDS = { r4: ['원', '투', '쓰리', '포'], slow: ['하나', '두울', '세엣', '네엣'], r3: ['쿵', '짝', '짝'] };
 
   // ---------- 박자 구간 화면: 고리가 줄어들어 흰 원과 겹치는 순간이 박자 ----------
