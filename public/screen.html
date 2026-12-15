@@ -374,7 +374,7 @@
     else if (a === 'bots') admin('bots');
     else if (a === 'reset') { if (state !== 'fight' || confirm('전투 중입니다. 정말 대기실로 돌아갈까요?')) admin('reset'); }
     else if (a === 'csv') { if (key) location.href = '/results.csv?key=' + encodeURIComponent(key); }
-    else if (a === 'mute') { muted = !muted; if (master) master.gain.value = muted ? 0 : 1; }
+    else if (a === 'mute') { muted = !muted; volSync(); }
     else if (a === 'full') { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); }
   }
   document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-a]'); if (b) { act(b.dataset.a); b.blur(); } });
@@ -395,7 +395,7 @@
     try {
       if (!ac) {
         ac = new (window.AudioContext || window.webkitAudioContext)();
-        master = ac.createGain(); master.gain.value = muted ? 0 : 1; master.connect(ac.destination);
+        master = ac.createGain(); master.gain.value = muted || hiddenInDeck ? 0 : 1; master.connect(ac.destination);
         noiseBuf = ac.createBuffer(1, ac.sampleRate * 0.3, ac.sampleRate);
         const d = noiseBuf.getChannelData(0);
         for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -403,6 +403,17 @@
       }
       if (ac.state === 'suspended') ac.resume();
     } catch (e) {}
+  }
+  // 강의 덱 안에 끼워진 경우: 덱이 게임을 가리면("덱으로", 다음 장) 소리를 끄고, 다시 열면 켠다
+  let hiddenInDeck = false;
+  function volSync() {
+    if (!master) return;
+    const t = ac.currentTime;
+    master.gain.cancelScheduledValues(t);
+    master.gain.setTargetAtTime(muted || hiddenInDeck ? 0 : 1, t, 0.08);
+  }
+  if (window.parent !== window && 'IntersectionObserver' in window) {
+    new IntersectionObserver((es) => { hiddenInDeck = !es[es.length - 1].isIntersecting; volSync(); }).observe(document.documentElement);
   }
   addEventListener('pointerdown', audioInit); // 화면 아무 곳이나 눌러도 소리가 켜진다
 
